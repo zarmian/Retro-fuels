@@ -1,9 +1,15 @@
 import { Client } from 'pg'
 import { inject } from 'vitest'
 
+/** A fresh database with every migration applied, for one test file. */
 export async function connect(): Promise<Client> {
   const { host, port } = inject('pg')
-  const client = new Client({ host, port, user: 'postgres', database: 'postgres' })
+  const name = `t_${Math.random().toString(36).slice(2, 10)}`
+  const admin = new Client({ host, port, user: 'postgres', database: 'postgres' })
+  await admin.connect()
+  await admin.query(`create database ${name} template template_retro`)
+  await admin.end()
+  const client = new Client({ host, port, user: 'postgres', database: name })
   await client.connect()
   return client
 }

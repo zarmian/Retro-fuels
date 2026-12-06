@@ -32,7 +32,12 @@ export default async function setup(project: TestProject) {
   run(pgBin('initdb'), ['-D', data, '-U', 'postgres', '--auth=trust', '-E', 'UTF8'])
   run(pgBin('pg_ctl'), ['-D', data, '-l', join(dir, 'log'), '-o', `-p ${port} -k ${dir} -c listen_addresses=''`, '-w', 'start'])
 
-  const client = new Client({ host: dir, port, user: 'postgres', database: 'postgres' })
+  // Build a template database once; each test file gets its own copy of it (see helpers.connect).
+  const admin = new Client({ host: dir, port, user: 'postgres', database: 'postgres' })
+  await admin.connect()
+  await admin.query('create database template_retro')
+  await admin.end()
+  const client = new Client({ host: dir, port, user: 'postgres', database: 'template_retro' })
   await client.connect()
   await client.query(readFileSync(join(import.meta.dirname, 'supabase-stub.sql'), 'utf8'))
   const migrations = join(import.meta.dirname, '..', '..', 'supabase', 'migrations')

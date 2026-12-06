@@ -1,7 +1,7 @@
-import { NotBuilt } from '@/components/NotBuilt'
+import { PartyList } from '../parties/PartyList'
 
 export const metadata = { title: 'Vendors · Retro Fuels' }
 
-export default function Page() {
-  return <NotBuilt title="Vendors" step="step 2 (master data)" />
+export default async function VendorsPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  return <PartyList kind="vendor" search={await searchParams} />
 }
