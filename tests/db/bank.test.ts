@@ -141,6 +141,25 @@ describe('un-claimed deposits', () => {
 })
 
 describe('the books', () => {
+  it('add up by account for the trial balance, and by party and bank for the main summary', async () => {
+    const tb = await as<{ code: string; account_name: string; balance: string }>('viewer',
+      "select code, account_name, balance::text from public.account_balances('2024-12-31', false)")
+    const total = tb.reduce((t, r) => t + Number(r.balance), 0)
+    expect(total).toBe(0)
+    expect(tb.find((r) => r.account_name === 'Staff entertainment')?.balance).toBe('3500.00')
+    const detail = await as<{ code: string; bank_code: string | null; party_name: string | null; balance: string }>('viewer',
+      "select code, bank_code, party_name, balance::text from public.account_balances('2024-12-31', true) where code in ('bank_and_cash', 'customer_receivable')")
+    expect(detail.find((r) => r.bank_code === 'MCB-7498')?.balance).toBe('1000000.00')
+    expect(detail.find((r) => r.party_name === 'Soomro')?.balance).toBe('-1000000.00')
+    const before = await as<{ n: number }>('viewer', "select count(*)::int as n from public.account_balances('2024-06-30', false)")
+    expect(before[0].n).toBe(0)
+  })
+
+  it('give each ledger row a fixed number for reading long ledgers in pages', async () => {
+    const rows = await as<{ seq: string }>('viewer', 'select seq::text from public.bank_ledger($1)', [ref['HBL-8555']])
+    expect(rows.map((r) => r.seq)).toEqual(rows.map((_, i) => String(i + 1)))
+  })
+
   it('still balance overall', async () => {
     const r = (await db.query('select sum(debit)::text as d, sum(credit)::text as c from public.journal_lines')).rows[0]
     expect(r.d).toBe(r.c)

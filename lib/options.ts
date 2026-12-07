@@ -1,4 +1,5 @@
 import 'server-only'
+import { fetchAll } from './fetch-all'
 import { createClient } from './supabase/server'
 
 export type Option = { id: string; name: string; active: boolean }
@@ -12,7 +13,7 @@ export async function getOptions() {
     supabase.from('products').select('id, code, active').order('code'),
     supabase.from('origins').select('id, name, active').order('name'),
     supabase.from('destinations').select('id, name, active').order('name'),
-    supabase.from('tankers').select('registration').eq('active', true).order('registration'),
+    fetchAll<{ registration: string }>((a, b) => supabase.from('tankers').select('registration').eq('active', true).order('registration').range(a, b)),
     supabase.from('bank_accounts').select('id, code, bank, kind, active').order('code'),
     supabase.from('app_settings').select('key, value'),
     supabase.from('accounts').select('id, name, section, active').eq('system', false).order('section').order('name'),
@@ -28,7 +29,7 @@ export async function getOptions() {
     products: (products.data ?? []).map((p) => ({ id: p.id, name: p.code, active: p.active })),
     origins: (origins.data ?? []) as Option[],
     destinations: (destinations.data ?? []) as Option[],
-    tankers: (tankers.data ?? []).map((t) => t.registration as string),
+    tankers: tankers.map((t) => t.registration),
     banks: (banks.data ?? []).map((b) => ({ id: b.id, name: b.code, bank: b.bank as string | null, kind: b.kind as string, active: b.active })),
     rateGainWarning: warning == null ? null : String(warning),
     categories: (categories.data ?? []).map((c) => ({ id: c.id, name: c.name, section: (c.section as string | null) ?? 'Other', active: c.active })),

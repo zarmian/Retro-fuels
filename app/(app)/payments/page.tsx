@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { TopBar } from '@/components/TopBar'
 import { formatDate, todayIso } from '@/lib/dates'
+import { fetchAll } from '@/lib/fetch-all'
 import { formatMoney, parseDec, sum, toPlain } from '@/lib/money'
 import { requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -15,14 +16,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const from = s.from ?? `${today.slice(0, 8)}01`
   const to = s.to ?? ''
   const supabase = await createClient()
-  let query = supabase.from('payments').select(PAYMENT_COLUMNS)
-    .order('payment_date', { ascending: false }).order('created_at', { ascending: false }).limit(2000)
-  if (from) query = query.gte('payment_date', from)
-  if (to) query = query.lte('payment_date', to)
-  if (s.void !== '1') query = query.eq('status', 'posted')
-  const { data, error } = await query
+  const data = await fetchAll<PaymentRow>(((a: number, b: number) => {
+    let x = supabase.from('payments').select(PAYMENT_COLUMNS)
+      .order('payment_date', { ascending: false }).order('created_at', { ascending: false }).order('id')
+    if (from) x = x.gte('payment_date', from)
+    if (to) x = x.lte('payment_date', to)
+    if (s.void !== '1') x = x.eq('status', 'posted')
+    return x.range(a, b)
+  }) as never)
+  const error = null as { message: string } | null
   const q = (s.q ?? '').trim().toLowerCase()
-  const rows = ((data ?? []) as unknown as PaymentRow[]).filter((p) =>
+  const rows = data.filter((p) =>
     !q || [payer(p), payee(p), p.reference ?? '', bankOf(p), String(p.amount)].some((t) => t.toLowerCase().includes(q)),
   )
   const total = sum(rows.filter((r) => r.status === 'posted').map((r) => parseDec(r.amount)!))

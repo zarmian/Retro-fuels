@@ -2,37 +2,32 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { TopBar } from '@/components/TopBar'
 import { formatDate } from '@/lib/dates'
-import { formatMoney, formatQty, formatRate, parseDec, sum, toPlain } from '@/lib/money'
+import { fetchAll } from '@/lib/fetch-all'
+import { ledgerDetails, type LedgerRow as Row } from '@/lib/ledger-format'
+import { formatMoney, formatQty, parseDec, sum, toPlain } from '@/lib/money'
 import { getParty } from '@/lib/parties'
 import { requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
 type Side = 'customer' | 'vendor'
-type Row = {
-  entry_date: string; source_type: 'load' | 'payment'; source_id: string; debit: number; credit: number; balance: number
-  tanker: string | null; product: string | null; origin: string | null; destination: string | null; other_party: string | null
-  qty: number | null; rate: number | null; reporting_date: string | null; due_date: string | null
-  bank: string | null; mode: string | null; reference: string | null; payment_kind: string | null
-}
 
-const join = (xs: (string | null | undefined)[]) => xs.filter(Boolean).join(' · ')
 
 export async function Ledger({ id, side, view, all }: { id: string; side: Side; view?: string; all?: string }) {
   const session = await requireSession()
   const party = await getParty(id)
   if (!party || (side === 'customer' ? !party.is_customer : !party.is_vendor)) notFound()
   const supabase = await createClient()
-  const [ledger, bal, loads] = await Promise.all([
-    supabase.rpc('party_ledger', { p_party: id, p_side: side }),
+  const [rows, bal, loads, pay] = await Promise.all([
+    fetchAll<Row>((a, b) => supabase.rpc('party_ledger', { p_party: id, p_side: side }).order('seq').range(a, b)),
     supabase.from('party_balances').select('*').eq('party_id', id).maybeSingle(),
-    supabase.from('loads').select('id, loading_qty, rate_gain').eq('status', 'posted').eq(side === 'customer' ? 'customer_id' : 'vendor_id', id),
+    fetchAll<{ id: string; loading_qty: number; rate_gain: number | null }>((a, b) => supabase.from('loads').select('id, loading_qty, rate_gain')
+      .eq('status', 'posted').eq(side === 'customer' ? 'customer_id' : 'vendor_id', id).order('id').range(a, b)),
+    side === 'customer'
+      ? fetchAll<{ load_id: string; pay_status: string; overdue: boolean }>((a, b) => supabase.from('customer_load_status')
+          .select('load_id, pay_status, overdue').eq('customer_id', id).order('load_id').range(a, b))
+      : Promise.resolve([]),
   ])
-  const rows = (ledger.data ?? []) as Row[]
-  const loadIds = rows.filter((r) => r.source_type === 'load').map((r) => r.source_id)
-  const { data: pay } = side === 'customer' && loadIds.length
-    ? await supabase.from('customer_load_status').select('load_id, pay_status, overdue').in('load_id', loadIds)
-    : { data: [] }
-  const payBy = new Map((pay ?? []).map((p) => [p.load_id, p]))
+  const payBy = new Map(pay.map((p) => [p.load_id, p]))
 
   // Customer side: loads are debits (receivable), payments credits. Vendor side: loads are credits (payable), payments debits.
   const charged = (r: Row) => (side === 'customer' ? r.debit : r.credit)
@@ -40,8 +35,8 @@ export async function Ledger({ id, side, view, all }: { id: string; side: Side; 
   const net = rows.length ? String(rows[rows.length - 1].balance) : '0'
   const totalCharged = sum(rows.map((r) => parseDec(charged(r))!))
   const totalPaid = sum(rows.map((r) => parseDec(paid(r))!))
-  const litres = sum((loads.data ?? []).map((l) => parseDec(l.loading_qty)!))
-  const gain = sum((loads.data ?? []).filter((l) => l.rate_gain != null).map((l) => parseDec(l.rate_gain)!))
+  const litres = sum(loads.map((l) => parseDec(l.loading_qty)!))
+  const gain = sum(loads.filter((l) => l.rate_gain != null).map((l) => parseDec(l.rate_gain)!))
   const days = side === 'customer' ? party.credit_days_as_customer : party.credit_days_as_vendor
   const overdue = bal.data ? parseDec(bal.data.overdue) : null
 
@@ -54,14 +49,7 @@ export async function Ledger({ id, side, view, all }: { id: string; side: Side; 
     { key: 'payment', label: 'Payments', n: rows.filter((r) => r.source_type === 'payment').length },
   ]
 
-  const details = (r: Row) => {
-    if (r.source_type === 'load') {
-      return join([r.tanker, r.product, `${r.origin} to ${r.destination}`, r.other_party,
-        `${formatQty(r.qty)} L at ${formatRate(r.rate)}`, r.reporting_date ? null : 'not reported'])
-    }
-    const to = side === 'customer' ? `To ${r.other_party}` : null
-    return join([to, r.bank, r.mode, r.reference])
-  }
+  const details = (r: Row) => ledgerDetails(r, side)
   const check = (r: Row) => {
     if (r.source_type !== 'load' || side !== 'customer') return null
     if (!r.reporting_date) return <span className="pill pill-warning">Not reported</span>
@@ -83,11 +71,11 @@ export async function Ledger({ id, side, view, all }: { id: string; side: Side; 
     <>
       <TopBar title={party.name} sub={<><Link href={side === 'customer' ? '/customers' : '/vendors'}>{side === 'customer' ? 'Customers' : 'Vendors'}</Link> · ledger</>}>
         <Link href={`/parties/${id}`} className="btn">Details</Link>
+        {session.role !== 'entry' ? <Link href={`/reports?r=${side}_statement&${side}=${id}`} className="btn">Statement</Link> : null}
         {canEnter ? <Link href={`/payments/new?${side}=${id}`} className="btn">New payment</Link> : null}
         {canEnter ? <Link href={`/loads/new?${side}=${id}`} className="btn-main">New load</Link> : null}
       </TopBar>
       <main className="content">
-        {ledger.error ? <div className="message message-error">{ledger.error.message}</div> : null}
         <section aria-label="Totals" style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
           {card(side === 'customer' ? 'Net receivable' : 'Net payable', formatMoney(net),
             side === 'customer' && overdue && overdue.v > BigInt(0) ? `Overdue ${formatMoney(toPlain(overdue))}` : 'After the last entry below')}

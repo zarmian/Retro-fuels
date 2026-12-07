@@ -32,12 +32,21 @@ Database tests start a throwaway Postgres (needs Postgres server binaries instal
 npm test
 ```
 
+## Testing the screens without touching the live system
+
+`scripts/local-supabase/start.sh` runs a private copy of Supabase on this machine (Postgres with every migration,
+Supabase Auth and PostgREST, at most 1,000 rows per request as on Supabase) at http://localhost:54321.
+`scripts/local-supabase/seed.sh <password>` adds test logins (owner@local.test and so on) and the handover's worked
+examples. Build and start the app with the settings in `.local-stack/app.env`. Stop it with `scripts/local-supabase/stop.sh`.
+
 ## Layout
 
 - `supabase/migrations/`: database changes, applied in order. Never edit one that has been applied; add a new one.
 - `app/`: screens. `app/(app)/` holds everything behind sign-in.
 - `lib/`: Supabase clients, session and roles, date formatting (business time zone Asia/Karachi).
-- `tests/db/`: database tests.
+- `tests/db/`: database tests. `tests/money.test.ts`: the live totals' arithmetic.
+- `lib/reports.ts`: every report; the screen, the Excel export and the printed PDF share it.
+- `scripts/local-supabase/`: the private test copy of Supabase.
 - `docs/paid-features.md`: what to switch on when Supabase moves off the free plan.
 
 ## Logins and roles

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { TopBar } from '@/components/TopBar'
 import { formatDate, todayIso } from '@/lib/dates'
+import { fetchAll } from '@/lib/fetch-all'
 import { compare, formatMoney, formatQty, formatRate, parseDec, sub, sum, toPlain } from '@/lib/money'
 import { getOptions } from '@/lib/options'
 import { requireSession } from '@/lib/session'
@@ -33,22 +34,32 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
   const to = s.to ?? ''
   const tab = s.tab ?? 'all'
   const supabase = await createClient()
-  let query = supabase
-    .from('loads')
-    .select(`id, loading_date, reporting_date, status, loading_qty, purchasing_rate, selling_rate, rate_gain, customer_due_date,
-      tanker:tankers(registration), origin:origins(name), destination:destinations(name),
-      customer:parties!loads_customer_id_fkey(name), vendor:parties!loads_vendor_id_fkey(name)`)
-    .order('loading_date', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(2000)
-  if (from) query = query.gte('loading_date', from)
-  if (to) query = query.lte('loading_date', to)
-  if (s.vendor) query = query.eq('vendor_id', s.vendor)
-  if (s.customer) query = query.eq('customer_id', s.customer)
-  if (s.product) query = query.eq('product_id', s.product)
-  const [{ data, error }, options] = await Promise.all([query, getOptions()])
+  const query = (a: number, b: number) => {
+    let x = supabase
+      .from('loads')
+      .select(`id, loading_date, reporting_date, status, loading_qty, purchasing_rate, selling_rate, rate_gain, customer_due_date,
+        tanker:tankers(registration), origin:origins(name), destination:destinations(name),
+        customer:parties!loads_customer_id_fkey(name), vendor:parties!loads_vendor_id_fkey(name)`)
+      .order('loading_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id')
+    if (from) x = x.gte('loading_date', from)
+    if (to) x = x.lte('loading_date', to)
+    if (s.vendor) x = x.eq('vendor_id', s.vendor)
+    if (s.customer) x = x.eq('customer_id', s.customer)
+    if (s.product) x = x.eq('product_id', s.product)
+    return x.range(a, b)
+  }
+  // Loads not fully paid are few; every other posted load is paid.
+  const [data, open, options] = await Promise.all([
+    fetchAll<Row>(query as never),
+    fetchAll<{ load_id: string; pay_status: string; overdue: boolean }>((a, b) =>
+      supabase.from('customer_load_status').select('load_id, pay_status, overdue').gt('unpaid', 0).order('load_id').range(a, b)),
+    getOptions(),
+  ])
+  const error = null as { message: string } | null
   const q = (s.q ?? '').trim().toLowerCase()
-  const found = ((data ?? []) as unknown as Row[]).filter((r) =>
+  const found = data.filter((r) =>
     !q || [r.tanker?.registration, r.customer?.name, r.destination?.name, r.vendor?.name].some((t) => t?.toLowerCase().includes(q)),
   )
   // Needs fixing: a loss, or a rate gain per litre above the warning level (open question 15).
@@ -67,11 +78,7 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
       : r.status === 'void'
   const rows = found.filter((r) => inTab(r, tab))
 
-  const ids = rows.filter((r) => r.status === 'posted').map((r) => r.id)
-  const { data: pay } = ids.length
-    ? await supabase.from('customer_load_status').select('load_id, pay_status, overdue').in('load_id', ids)
-    : { data: [] }
-  const payBy = new Map((pay ?? []).map((p) => [p.load_id, p]))
+  const payBy = new Map(open.map((p) => [p.load_id, p]))
 
   const status = (r: Row) => {
     if (r.status === 'void') return <span className="pill">Void</span>
@@ -79,7 +86,7 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
     if (needsFixing(r)) return <span className="pill pill-error">Check rates</span>
     if (!r.reporting_date) return <span className="pill pill-warning">Not reported</span>
     const p = payBy.get(r.id)
-    if (p?.pay_status === 'paid') return <span className="pill pill-ok">Paid</span>
+    if (!p) return <span className="pill pill-ok">Paid</span>
     if (p?.overdue) return <span className="pill pill-error">Overdue since {formatDate(r.customer_due_date)}</span>
     return <span className="pill">{r.customer_due_date ? `Due ${formatDate(r.customer_due_date)}` : 'No due date'}</span>
   }
@@ -103,6 +110,11 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <TopBar title="Loads">
+        {session.role !== 'entry' ? (
+          <a className="btn" href={`/reports/xlsx?${new URLSearchParams(Object.entries({ r: 'loads', from: from || '2000-01-01', to: to || todayIso(), vendor: s.vendor, customer: s.customer }).filter(([, v]) => v) as [string, string][])}`}>
+            Export to Excel
+          </a>
+        ) : null}
         {session.role !== 'viewer' ? <Link href="/loads/new" className="btn-main">New load</Link> : null}
       </TopBar>
       <main className="content">

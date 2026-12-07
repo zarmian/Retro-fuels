@@ -225,3 +225,24 @@ textarea {
 /* Dashboard chart: beside Needs attention on a computer, left out on a phone (as in the phone design). */
 .chart-wrap { flex: 7 1 520px; min-width: 0; display: flex; }
 @media (max-width: 767px) { .chart-wrap { display: none; } }
+
+/* Reports */
+.report-table .row-heading td { font-weight: 600; color: var(--text); background: var(--muted-surface); }
+.report-table .row-total td, .report-table tfoot td { font-weight: 600; border-top: 1px solid var(--border); }
+.report-list .nav-link { font-size: 14px; }
+
+/* Printing a report (Save as PDF): only the report, dark text on white. */
+@media print {
+  .side-nav, .bottom-bar, .top-bar, .report-list, .no-print { display: none !important; }
+  body { background: #fff; color: #000; font-size: 11px; }
+  .content { padding: 0; }
+  .panel { background: #fff; border: 0; }
+  .split { display: block; }
+  .report-body { border: 0; }
+  th { color: #333; border-bottom: 1px solid #999; }
+  td { border-bottom: 1px solid #ddd; color: #000; padding: 4px 6px; }
+  .muted { color: #444 !important; }
+  .report-table .row-heading td { background: #eee; }
+  a { color: #000; text-decoration: none; }
+}
+.report-table .row-info td { color: var(--text-2); font-style: italic; }

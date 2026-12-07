@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { TopBar } from '@/components/TopBar'
 import { getBalances } from '@/lib/balances'
 import { formatDate } from '@/lib/dates'
+import { fetchAll } from '@/lib/fetch-all'
 import { formatMoney, parseDec, sum, toPlain, type Dec } from '@/lib/money'
 import { getOptions } from '@/lib/options'
 import { requireSession } from '@/lib/session'
@@ -33,8 +34,9 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const unclaimedTotal = sum((unclaimed.data ?? []).map((u) => parseDec(u.amount)!))
   const unclaimedAccounts = new Set((unclaimed.data ?? []).map((u) => u.bank_account_id)).size
   const selected = banks.find((b) => b.id === account) ?? banks[0]
-  const { data } = selected ? await supabase.rpc('bank_ledger', { p_bank: selected.id }) : { data: [] }
-  const rows = (data ?? []) as Row[]
+  const rows = selected
+    ? await fetchAll<Row>((a, b) => supabase.rpc('bank_ledger', { p_bank: selected.id }).order('seq').range(a, b))
+    : []
   const shown = all === '1' ? rows : rows.slice(-100)
   const canEnter = session.role === 'owner' || session.role === 'accounts'
   const card = (label: string, value: string, note: string) => (

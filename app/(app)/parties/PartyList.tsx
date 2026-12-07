@@ -64,6 +64,7 @@ export async function PartyList({ kind, search }: { kind: Kind; search: Search }
   return (
     <>
       <TopBar title={title} sub={`${rows.length} shown of ${ofKind.length}`}>
+        {showTotals ? <a className="btn" href={`/reports/xlsx?r=${kind === 'customer' ? 'receivables' : 'payables'}`}>Export to Excel</a> : null}
         {canEdit ? (
           <Link href={`/${kind === 'customer' ? 'customers' : 'vendors'}/new`} className="btn-main">
             New {kind}
