@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { TopBar } from '@/components/TopBar'
 import { formatDate, todayIso } from '@/lib/dates'
-import { formatMoney, formatQty, formatRate, parseDec, sum, toPlain } from '@/lib/money'
+import { compare, formatMoney, formatQty, formatRate, parseDec, sub, sum, toPlain } from '@/lib/money'
 import { getOptions } from '@/lib/options'
 import { requireSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -21,6 +21,7 @@ const TABS = [
   { key: 'unsold', label: 'Unsold' },
   { key: 'not_reported', label: 'Not reported' },
   { key: 'reported', label: 'Reported' },
+  { key: 'fixing', label: 'Needs fixing' },
   { key: 'void', label: 'Void' },
 ]
 
@@ -50,8 +51,16 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
   const found = ((data ?? []) as unknown as Row[]).filter((r) =>
     !q || [r.tanker?.registration, r.customer?.name, r.destination?.name, r.vendor?.name].some((t) => t?.toLowerCase().includes(q)),
   )
+  // Needs fixing: a loss, or a rate gain per litre above the warning level (open question 15).
+  const warning = options.rateGainWarning ? parseDec(options.rateGainWarning) : null
+  const needsFixing = (r: Row) => {
+    if (r.status !== 'posted' || r.selling_rate == null) return false
+    const perLitre = sub(parseDec(r.selling_rate)!, parseDec(r.purchasing_rate)!)
+    return perLitre.v < BigInt(0) || (warning !== null && compare(perLitre, warning) > 0)
+  }
   const inTab = (r: Row, key: string) =>
-    key === 'all' ? r.status !== 'void'
+    key === 'fixing' ? needsFixing(r)
+      : key === 'all' ? r.status !== 'void'
       : key === 'unsold' ? r.status === 'unsold'
       : key === 'not_reported' ? r.status !== 'void' && !r.reporting_date
       : key === 'reported' ? r.status !== 'void' && Boolean(r.reporting_date)
@@ -67,6 +76,7 @@ export default async function LoadsPage({ searchParams }: { searchParams: Promis
   const status = (r: Row) => {
     if (r.status === 'void') return <span className="pill">Void</span>
     if (r.status === 'unsold') return <span className="pill pill-warning">Unsold</span>
+    if (needsFixing(r)) return <span className="pill pill-error">Check rates</span>
     if (!r.reporting_date) return <span className="pill pill-warning">Not reported</span>
     const p = payBy.get(r.id)
     if (p?.pay_status === 'paid') return <span className="pill pill-ok">Paid</span>

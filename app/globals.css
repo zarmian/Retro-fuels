@@ -221,3 +221,7 @@ textarea {
 @media (max-width: 767px) { .split-aside { position: static; } }
 /* A field stacked in a column form takes its own height, not the row width basis. */
 .form > .field { flex: none; }
+
+/* Dashboard chart: beside Needs attention on a computer, left out on a phone (as in the phone design). */
+.chart-wrap { flex: 7 1 520px; min-width: 0; display: flex; }
+@media (max-width: 767px) { .chart-wrap { display: none; } }

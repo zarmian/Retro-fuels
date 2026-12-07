@@ -104,6 +104,7 @@ describe('worked examples (handover section 14)', () => {
       rate: '247.740000', payable: '12387000.00', receivable: '12539000.00', shortage: '0.000',
       gain: '152000.00', due: '2024-07-02', status: 'posted',
     })
+    expect(l.gain_per_litre).toBe('3.040000')
     expect(await lines(l.journal_entry_id)).toEqual([
       { code: 'customer_receivable', party: 'Sheikh Azhar C/O Kh. Zahid', debit: '12539000.00', credit: '0.00' },
       { code: 'rate_gain', party: null, debit: '0.00', credit: '152000.00' },

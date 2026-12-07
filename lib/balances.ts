@@ -12,6 +12,8 @@ export async function getBalances() {
     supabase.from('party_balances').select('*'),
     supabase.from('bank_balances').select('bank_account_id, balance'),
   ])
+  const error = parties.error?.message ?? banks.error?.message
+  if (error) throw new Error(`Balances could not be loaded: ${error}`)
   return {
     parties: new Map(((parties.data ?? []) as PartyBalance[]).map((b) => [b.party_id, b])),
     banks: new Map((banks.data ?? []).map((b) => [b.bank_account_id as string, String(b.balance)])),
