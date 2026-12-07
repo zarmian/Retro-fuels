@@ -6,15 +6,16 @@ import type { Recent } from './PaymentForm'
 
 export type PaymentRow = {
   id: string; payment_date: string; kind: string; amount: number; reference: string | null; mode: string | null
+  matched_at: string | null
   counter_bank: string | null; status: string; void_reason: string | null; description: string | null
   customer_id: string | null; vendor_id: string | null; bank_account_id: string | null
   customer: { name: string } | null; vendor: { name: string } | null; bank: { code: string } | null
 }
-export const PAYMENT_COLUMNS = `id, payment_date, kind, amount, reference, mode, counter_bank, status, void_reason, description,
+export const PAYMENT_COLUMNS = `id, payment_date, kind, amount, reference, mode, counter_bank, status, void_reason, description, matched_at,
   customer_id, vendor_id, bank_account_id,
   customer:parties!payments_customer_id_fkey(name), vendor:parties!payments_vendor_id_fkey(name), bank:bank_accounts(code)`
 
-export const payer = (p: PaymentRow) => p.customer?.name ?? 'Retro'
+export const payer = (p: PaymentRow) => (p.kind === 'unclaimed' ? 'Not known yet (un-claimed)' : p.customer?.name ?? 'Retro')
 export const payee = (p: PaymentRow) => p.vendor?.name ?? `Retro Fuels ${p.bank?.code ?? ''}`.trim()
 export const bankOf = (p: PaymentRow) => p.counter_bank ?? p.bank?.code ?? ''
 

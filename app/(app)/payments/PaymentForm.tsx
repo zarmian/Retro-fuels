@@ -21,18 +21,20 @@ type Props = {
   counterBanks: string[]
   recent: Recent[]
   readOnly: boolean
+  showBankBalance?: boolean
 }
 
 const MODES = ['ONLINE', 'IBFT', 'RTGS', 'CHEQUE', 'CASH']
 
 function initialPayer(v: PaymentValues) {
-  return v.kind === 'retro_to_vendor' ? 'retro' : v.customer_id ? `c:${v.customer_id}` : ''
+  return v.kind === 'retro_to_vendor' ? 'retro' : v.kind === 'unclaimed' ? 'unclaimed' : v.customer_id ? `c:${v.customer_id}` : ''
 }
 function initialPayee(v: PaymentValues) {
-  return v.kind === 'customer_to_retro' ? `b:${v.bank_account_id}` : v.vendor_id ? `v:${v.vendor_id}` : ''
+  if ((v.kind === 'customer_to_retro' || v.kind === 'unclaimed') && v.bank_account_id) return `b:${v.bank_account_id}`
+  return v.vendor_id ? `v:${v.vendor_id}` : ''
 }
 
-export function PaymentForm({ values, options, balances, counterBanks, recent, readOnly }: Props) {
+export function PaymentForm({ values, options, balances, counterBanks, recent, readOnly, showBankBalance = true }: Props) {
   const [state, onSubmit, pending] = useForm<FormState>(savePayment, {})
   const [payer, setPayer] = useState(initialPayer(values))
   const [payee, setPayee] = useState(initialPayee(values))
@@ -41,8 +43,10 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
 
   const customerId = payer.startsWith('c:') ? payer.slice(2) : ''
   const vendorId = payee.startsWith('v:') ? payee.slice(2) : ''
-  const kind = payer === 'retro' ? (vendorId ? 'retro_to_vendor' : '') : customerId ? (vendorId ? 'customer_to_vendor' : payee.startsWith('b:') ? 'customer_to_retro' : '') : ''
-  const bankId = kind === 'customer_to_retro' ? payee.slice(2) : kind === 'retro_to_vendor' ? fromBank : ''
+  const kind = payer === 'retro' ? (vendorId ? 'retro_to_vendor' : '')
+    : payer === 'unclaimed' ? (payee.startsWith('b:') ? 'unclaimed' : '')
+    : customerId ? (vendorId ? 'customer_to_vendor' : payee.startsWith('b:') ? 'customer_to_retro' : '') : ''
+  const bankId = kind === 'customer_to_retro' || kind === 'unclaimed' ? payee.slice(2) : kind === 'retro_to_vendor' ? fromBank : ''
 
   // Before and after, taking out this payment's own effect when it is being changed.
   const amt = parseDec(amount) ?? { v: BigInt(0), s: 0 }
@@ -50,15 +54,15 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
   const was = (cond: boolean) => (values.id && cond ? orig : { v: BigInt(0), s: 0 })
   const custBefore = customerId ? add(parseDec(balances.receivable[customerId] ?? '0')!, was(values.customer_id === customerId)) : null
   const vendBefore = vendorId ? add(parseDec(balances.payable[vendorId] ?? '0')!, was(values.vendor_id === vendorId)) : null
-  const origBankEffect = values.kind === 'customer_to_retro' ? orig : { v: -orig.v, s: orig.s }
+  const origBankEffect = values.kind === 'customer_to_retro' || values.kind === 'unclaimed' ? orig : { v: -orig.v, s: orig.s }
   const bankBefore = bankId ? sub(parseDec(balances.bank[bankId] ?? '0')!, values.id && values.bank_account_id === bankId ? origBankEffect : { v: BigInt(0), s: 0 }) : null
-  const bankAfter = bankBefore ? (kind === 'customer_to_retro' ? add(bankBefore, amt) : sub(bankBefore, amt)) : null
+  const bankAfter = bankBefore ? (kind === 'customer_to_retro' || kind === 'unclaimed' ? add(bankBefore, amt) : sub(bankBefore, amt)) : null
   const m = (d: ReturnType<typeof parseDec>) => (d ? formatMoney(toPlain(d)) : '—')
 
   const customer = options.customers.find((c) => c.id === customerId)
   const vendor = options.vendors.find((c) => c.id === vendorId)
   const bank = options.banks.find((b) => b.id === bankId)
-  const payerName = payer === 'retro' ? 'Retro' : customer?.name ?? ''
+  const payerName = payer === 'retro' ? 'Retro' : payer === 'unclaimed' ? 'Not known yet (un-claimed)' : customer?.name ?? ''
   const lastFive = recent.filter((r) => r.payer === payerName).slice(0, 5)
   const active = <T extends Option>(xs: T[], keep: (string | null | undefined)[]) => xs.filter((x) => x.active || keep.includes(x.id))
 
@@ -82,9 +86,15 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
             <div className="form-row">
               <div className="field">
                 <label htmlFor="payer">Paid by</label>
-                <select id="payer" value={payer} onChange={(e) => { setPayer(e.target.value); if (e.target.value === 'retro' && payee.startsWith('b:')) setPayee('') }} required>
+                <select id="payer" value={payer} onChange={(e) => {
+                  const next = e.target.value
+                  setPayer(next)
+                  if (next === 'retro' && payee.startsWith('b:')) setPayee('')
+                  if (next === 'unclaimed' && payee.startsWith('v:')) setPayee('')
+                }} required>
                   <option value="" disabled>Choose</option>
                   <option value="retro">Retro Fuels, from its own account</option>
+                  <option value="unclaimed">Not known yet (un-claimed)</option>
                   {active(options.customers, [values.customer_id]).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.name}</option>)}
                 </select>
               </div>
@@ -92,7 +102,7 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
                 <label htmlFor="payee">Paid to</label>
                 <select id="payee" value={payee} onChange={(e) => setPayee(e.target.value)} required>
                   <option value="" disabled>Choose</option>
-                  {active(options.vendors, [values.vendor_id]).map((v) => <option key={v.id} value={`v:${v.id}`}>{v.name} (vendor)</option>)}
+                  {payer !== 'unclaimed' ? active(options.vendors, [values.vendor_id]).map((v) => <option key={v.id} value={`v:${v.id}`}>{v.name} (vendor)</option>) : null}
                   {payer !== 'retro' ? active(options.banks, [values.bank_account_id]).map((b) => <option key={b.id} value={`b:${b.id}`}>Retro Fuels account {b.name}</option>) : null}
                 </select>
               </div>
@@ -180,7 +190,7 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
             <span className="muted" style={{ fontSize: 13 }}>Customer ledger</span>
             {customer ? (
               <><span>{customer.name} · net receivable</span><span className="figure">{m(custBefore)} to {m(custBefore ? sub(custBefore, amt) : null)}</span></>
-            ) : <span>{payer === 'retro' ? 'No customer. Retro is paying.' : 'Choose who paid.'}</span>}
+            ) : <span>{payer === 'retro' ? 'No customer. Retro is paying.' : payer === 'unclaimed' ? 'No customer yet. Held as un-claimed until the payer is known.' : 'Choose who paid.'}</span>}
           </div>
           <div style={{ flexDirection: 'column', gap: 2 }}>
             <span className="muted" style={{ fontSize: 13 }}>Vendor ledger</span>
@@ -191,7 +201,7 @@ export function PaymentForm({ values, options, balances, counterBanks, recent, r
           <div style={{ flexDirection: 'column', gap: 2 }}>
             <span className="muted" style={{ fontSize: 13 }}>Bank and cash</span>
             {bank ? (
-              <><span>{bank.name}</span><span className="figure">{m(bankBefore)} to {m(bankAfter)}</span></>
+              <><span>{bank.name}</span><span className="figure">{showBankBalance ? `${m(bankBefore)} to ${m(bankAfter)}` : `${kind === 'retro_to_vendor' ? 'Down' : 'Up'} by ${m(amt)}`}</span></>
             ) : <span>{kind === 'customer_to_vendor' ? 'No bank entry. Paid directly to the vendor.' : 'No change.'}</span>}
           </div>
         </div>

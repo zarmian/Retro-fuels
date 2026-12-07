@@ -78,6 +78,7 @@ export default async function RatesAndListsPage() {
     supabase.from('bank_accounts').select('kind').eq('active', true),
     supabase.from('parties').select('tags').eq('is_customer', true).eq('active', true),
   ])
+  const categories = await supabase.from('accounts').select('id', { count: 'exact', head: true }).eq('system', false).eq('active', true)
   const setting = (k: string) => {
     const v = settings.data?.find((s) => s.key === k)?.value
     return v == null ? '' : String(v)
@@ -93,6 +94,7 @@ export default async function RatesAndListsPage() {
     { href: 'origins', title: 'Origins', text: (origins.data ?? []).map((p) => p.name).join(', ') || 'None' },
     { href: 'destinations', title: 'Destinations', text: (destinations.data ?? []).map((p) => p.name).join(', ') || 'None' },
     { href: 'bank-accounts', title: 'Bank accounts', text: `${bankCount} accounts${cashCount ? ' and cash in hand' : ''}` },
+    { href: 'categories', title: 'Categories', text: `${categories.count ?? 0} for bank and cash entries: salary, loans, pumps and more` },
   ]
 
   return (

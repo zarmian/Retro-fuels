@@ -6,7 +6,11 @@ export type ListField = {
   mono?: boolean
   options?: { value: string; label: string }[]
 }
-export type ListConfig = { table: string; title: string; one: string; fields: ListField[]; order: string }
+export type ListConfig = {
+  table: string; title: string; one: string; fields: ListField[]; order: string
+  only?: { column: string; value: boolean } // rows shown and managed here
+  note?: string
+}
 
 export const LISTS: Record<string, ListConfig> = {
   tankers: {
@@ -27,6 +31,23 @@ export const LISTS: Record<string, ListConfig> = {
   destinations: {
     table: 'destinations', title: 'Destinations', one: 'destination', order: 'name',
     fields: [{ name: 'name', label: 'Name', required: true }],
+  },
+  categories: {
+    table: 'accounts', title: 'Categories', one: 'category', order: 'name', only: { column: 'system', value: false },
+    note: 'What money in or out of a bank or cash account is for: salary, loans, pumps, expenses and so on. Customers, vendors and banks have their own ledgers and are not listed here.',
+    fields: [
+      { name: 'name', label: 'Name', required: true },
+      { name: 'section', label: 'Main sheet heading' },
+      {
+        name: 'type', label: 'Kind', required: true, options: [
+          { value: 'expense', label: 'Expense' },
+          { value: 'income', label: 'Income' },
+          { value: 'asset', label: 'Owned or owed to Retro (asset)' },
+          { value: 'liability', label: 'Owed by Retro (liability)' },
+          { value: 'equity', label: "Owner's capital or withdrawals" },
+        ],
+      },
+    ],
   },
   'bank-accounts': {
     table: 'bank_accounts', title: 'Bank accounts', one: 'bank account', order: 'code',

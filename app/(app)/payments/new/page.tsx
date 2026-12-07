@@ -7,9 +7,9 @@ import { PaymentForm } from '../PaymentForm'
 
 export const metadata = { title: 'New payment · Retro Fuels' }
 
-export default async function NewPaymentPage({ searchParams }: { searchParams: Promise<{ saved?: string; customer?: string; vendor?: string }> }) {
+export default async function NewPaymentPage({ searchParams }: { searchParams: Promise<{ saved?: string; customer?: string; vendor?: string; unclaimed?: string; bank?: string }> }) {
   const session = await requireSession()
-  const { saved, customer, vendor } = await searchParams
+  const { saved, customer, vendor, unclaimed, bank } = await searchParams
   if (session.role === 'viewer') {
     return (<><TopBar title="New payment" /><main className="content"><div className="message message-warning">Your role is read-only.</div></main></>)
   }
@@ -21,8 +21,12 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
         {saved ? <div role="status" className="message message-ok">Payment saved. <Link href={`/payments/${saved}`}>Open it</Link></div> : null}
         <PaymentForm
           key={saved ?? 'new'}
-          values={{ payment_date: todayIso(), customer_id: customer ?? null, vendor_id: vendor ?? null, kind: customer && vendor ? 'customer_to_vendor' : undefined }}
+          values={{
+            payment_date: todayIso(), customer_id: customer ?? null, vendor_id: vendor ?? null, bank_account_id: bank ?? null,
+            kind: unclaimed ? 'unclaimed' : customer && vendor ? 'customer_to_vendor' : undefined,
+          }}
           readOnly={false}
+          showBankBalance={session.role !== 'entry'}
           {...data}
         />
       </main>

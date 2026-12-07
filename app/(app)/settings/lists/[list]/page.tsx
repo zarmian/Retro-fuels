@@ -16,7 +16,9 @@ export default async function ListPage({ params, searchParams }: {
   if (!config) notFound()
   const supabase = await createClient()
   const columns = ['id', 'active', ...config.fields.map((f) => f.name)].join(', ')
-  const { data, error } = await supabase.from(config.table).select(columns).order(config.order)
+  let query = supabase.from(config.table).select(columns).order(config.order)
+  if (config.only) query = query.eq(config.only.column, config.only.value)
+  const { data, error } = await query
   const rows = (data ?? []) as unknown as Record<string, string | boolean | null>[]
   const editing = edit ? rows.find((r) => r.id === edit) : undefined
 
@@ -25,6 +27,7 @@ export default async function ListPage({ params, searchParams }: {
       <div><Link href="/settings" className="back-link">← Rates and lists</Link></div>
       <section className="panel panel-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 style={{ fontSize: 15 }}>{editing ? `Change ${config.one}` : `Add a ${config.one}`}</h2>
+        {config.note ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>{config.note}</p> : null}
         <ListForm key={editing ? String(editing.id) : 'new'} list={list} item={editing} />
       </section>
       <section className="panel table-wrap">

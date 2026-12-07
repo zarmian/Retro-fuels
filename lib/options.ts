@@ -7,7 +7,7 @@ export type PartyOption = Option & { isCustomer: boolean; isVendor: boolean; cus
 /** Pick-lists for the load and payment forms. Switched-off items are kept so old entries still show them. */
 export async function getOptions() {
   const supabase = await createClient()
-  const [parties, products, origins, destinations, tankers, banks, settings] = await Promise.all([
+  const [parties, products, origins, destinations, tankers, banks, settings, categories] = await Promise.all([
     supabase.from('parties').select('id, name, active, is_customer, is_vendor, credit_days_as_customer, credit_days_as_vendor').order('name'),
     supabase.from('products').select('id, code, active').order('code'),
     supabase.from('origins').select('id, name, active').order('name'),
@@ -15,6 +15,7 @@ export async function getOptions() {
     supabase.from('tankers').select('registration').eq('active', true).order('registration'),
     supabase.from('bank_accounts').select('id, code, bank, kind, active').order('code'),
     supabase.from('app_settings').select('key, value'),
+    supabase.from('accounts').select('id, name, section, active').eq('system', false).order('section').order('name'),
   ])
   const allParties: PartyOption[] = (parties.data ?? []).map((p) => ({
     id: p.id, name: p.name, active: p.active, isCustomer: p.is_customer, isVendor: p.is_vendor,
@@ -30,6 +31,7 @@ export async function getOptions() {
     tankers: (tankers.data ?? []).map((t) => t.registration as string),
     banks: (banks.data ?? []).map((b) => ({ id: b.id, name: b.code, bank: b.bank as string | null, kind: b.kind as string, active: b.active })),
     rateGainWarning: warning == null ? null : String(warning),
+    categories: (categories.data ?? []).map((c) => ({ id: c.id, name: c.name, section: (c.section as string | null) ?? 'Other', active: c.active })),
   }
 }
 export type Options = Awaited<ReturnType<typeof getOptions>>

@@ -28,6 +28,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
       <main className="content">
         {saved ? <div role="status" className="message message-ok">Saved.</div> : null}
         {p.status === 'void' ? <div className="message message-warning">Void: {p.void_reason}</div> : null}
+        {p.matched_at ? <div className="message message-ok">Un-claimed deposit, matched to this customer on {formatDate(p.matched_at)}.</div> : null}
         {!canEdit && p.status !== 'void' ? <div className="message message-warning">Only the Owner or Accounts can change a saved payment.</div> : null}
         <PaymentForm
           values={{
@@ -36,6 +37,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
             amount: String(p.amount), description: p.description,
           }}
           readOnly={!canEdit}
+          showBankBalance={session.role !== 'entry'}
           {...form}
         />
         {session.role === 'owner' && p.status !== 'void' ? <VoidForm id={p.id} action={voidPayment} what="payment" /> : null}
