@@ -28,7 +28,8 @@ export default async function PartyPage({ params, searchParams }: {
   return (
     <>
       <TopBar title={party.name} sub={`${kinds}${party.active ? '' : ' · switched off'}`}>
-        <Link href={back} className="btn">Back to list</Link>
+        {party.is_customer ? <Link href={`/customers/${party.id}`} className="btn">Customer ledger</Link> : null}
+        {party.is_vendor ? <Link href={`/vendors/${party.id}`} className="btn">Vendor ledger</Link> : null}
       </TopBar>
       <main className="content">
         {saved ? <div role="status" className="message message-ok">Saved.</div> : null}

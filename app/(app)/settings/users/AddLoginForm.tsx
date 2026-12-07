@@ -1,17 +1,18 @@
 'use client'
 
-import { useActionState, useEffect, useRef } from 'react'
+import { useForm } from '@/lib/use-form'
+import { useEffect, useRef } from 'react'
 import { addLogin, type FormState } from './actions'
 import { RoleChoice } from './RoleChoice'
 
 export function AddLoginForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(addLogin, {})
+  const [state, onSubmit, pending] = useForm<FormState>(addLogin, {})
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (state.ok) form.current?.reset()
   }, [state])
   return (
-    <form ref={form} action={action} className="form">
+    <form ref={form} onSubmit={onSubmit} className="form">
       {state.error ? <div role="alert" className="message message-error">{state.error}</div> : null}
       {state.ok ? <div role="status" className="message message-ok">{state.ok}</div> : null}
       <div className="form-row">

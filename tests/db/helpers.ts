@@ -1,4 +1,7 @@
-import { Client } from 'pg'
+import pg, { Client } from 'pg'
+
+// Dates come back as YYYY-MM-DD text, not as JavaScript dates in the machine's time zone.
+pg.types.setTypeParser(1082, (v: string) => v)
 import { inject } from 'vitest'
 
 /** A fresh database with every migration applied, for one test file. */

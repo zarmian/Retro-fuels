@@ -1,19 +1,20 @@
 'use client'
 
+import { useForm } from '@/lib/use-form'
 import Link from 'next/link'
-import { useActionState, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { LISTS } from '@/lib/lists'
 import { saveListItem, type FormState } from '../../actions'
 
 export function ListForm({ list, item }: { list: string; item?: Record<string, string | boolean | null> }) {
   const config = LISTS[list]
-  const [state, action, pending] = useActionState<FormState, FormData>(saveListItem, {})
+  const [state, onSubmit, pending] = useForm<FormState>(saveListItem, {})
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (state.ok) form.current?.reset()
   }, [state])
   return (
-    <form ref={form} action={action} className="form" style={{ gap: 12 }}>
+    <form ref={form} onSubmit={onSubmit} className="form" style={{ gap: 12 }}>
       {state.error ? <div role="alert" className="message message-error">{state.error}</div> : null}
       {state.ok ? <div role="status" className="message message-ok">{state.ok}</div> : null}
       <input type="hidden" name="list" value={list} />

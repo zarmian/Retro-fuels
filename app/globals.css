@@ -201,3 +201,23 @@ textarea {
 @media (max-width: 767px) {
   .hide-phone { display: none; }
 }
+
+/* Entry forms with a live panel */
+.split { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.split-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.split-aside { flex: 1 1 300px; min-width: 0; position: sticky; top: 16px; }
+.fieldset { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 14px 18px 18px; margin: 0; min-width: 0; }
+.fieldset legend { font-family: var(--mono); font-weight: 600; font-size: 15px; padding: 0 6px; margin-left: -6px; }
+.fieldset fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.computed { display: flex; flex-direction: column; justify-content: flex-end; }
+.computed-value { height: 40px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--muted-surface); font-family: var(--mono); font-weight: 600; }
+.sums { display: flex; flex-direction: column; }
+.sums > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hairline); }
+.sums > div:last-child { border-bottom: 0; }
+.sums .figure { font-weight: 600; text-align: right; }
+.positive { color: var(--positive); }
+.negative { color: var(--error); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 767px) { .split-aside { position: static; } }
+/* A field stacked in a column form takes its own height, not the row width basis. */
+.form > .field { flex: none; }

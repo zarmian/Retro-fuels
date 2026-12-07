@@ -1,7 +1,7 @@
 'use client'
 
+import { useForm } from '@/lib/use-form'
 import Link from 'next/link'
-import { useActionState } from 'react'
 import type { Role } from '@/lib/roles'
 import { saveLogin, type FormState } from '../actions'
 import { RoleChoice } from '../RoleChoice'
@@ -9,9 +9,9 @@ import { RoleChoice } from '../RoleChoice'
 type Props = { userId: string; email: string; name: string; role: Role | null; active: boolean; canSetPassword: boolean }
 
 export function EditLoginForm({ userId, email, name, role, active, canSetPassword }: Props) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveLogin, {})
+  const [state, onSubmit, pending] = useForm<FormState>(saveLogin, {})
   return (
-    <form action={action} className="form">
+    <form onSubmit={onSubmit} className="form">
       {state.error ? <div role="alert" className="message message-error">{state.error}</div> : null}
       <input type="hidden" name="user_id" value={userId} />
       <div className="form-row">

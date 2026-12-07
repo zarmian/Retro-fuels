@@ -1,6 +1,7 @@
 'use client'
 
-import { useActionState, useEffect, useRef } from 'react'
+import { useForm } from '@/lib/use-form'
+import { useEffect, useRef } from 'react'
 import { RATE_BASES, RATE_KEYS } from '@/lib/lists'
 import { addRateChange, saveDefaults, type FormState } from './actions'
 
@@ -11,14 +12,14 @@ function Messages({ state }: { state: FormState }) {
 }
 
 export function AddRateChange({ method }: { method: 'customer' | 'vendor' }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(addRateChange, {})
+  const [state, onSubmit, pending] = useForm<FormState>(addRateChange, {})
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (state.ok) form.current?.reset()
   }, [state])
   const id = (n: string) => `${method}-${n}`
   return (
-    <form ref={form} action={action} className="form" style={{ padding: '0 18px 16px', gap: 12 }}>
+    <form ref={form} onSubmit={onSubmit} className="form" style={{ padding: '0 18px 16px', gap: 12 }}>
       <Messages state={state} />
       <input type="hidden" name="method" value={method} />
       <div className="form-row">
@@ -51,9 +52,9 @@ export function AddRateChange({ method }: { method: 'customer' | 'vendor' }) {
 }
 
 export function DefaultsForm({ creditDays, warning }: { creditDays: string; warning: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveDefaults, {})
+  const [state, onSubmit, pending] = useForm<FormState>(saveDefaults, {})
   return (
-    <form action={action} className="form" style={{ gap: 12 }}>
+    <form onSubmit={onSubmit} className="form" style={{ gap: 12 }}>
       <Messages state={state} />
       <div className="form-row">
         <div className="field">

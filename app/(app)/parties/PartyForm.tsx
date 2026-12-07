@@ -1,7 +1,7 @@
 'use client'
 
+import { useForm } from '@/lib/use-form'
 import Link from 'next/link'
-import { useActionState } from 'react'
 import { saveParty, type FormState } from './actions'
 
 type Option = { id: string; name: string }
@@ -25,11 +25,11 @@ export function PartyForm({ values, defaultDays, parents, cancelHref }: {
   parents: Option[]
   cancelHref: string
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveParty, {})
+  const [state, onSubmit, pending] = useForm<FormState>(saveParty, {})
   const editing = Boolean(values.id)
   const daysValue = (v: number | null | undefined) => (v == null ? (editing ? '' : defaultDays) : String(v))
   return (
-    <form action={action} className="form">
+    <form onSubmit={onSubmit} className="form">
       {state.error ? <div role="alert" className="message message-error">{state.error}</div> : null}
       {values.id ? <input type="hidden" name="id" value={values.id} /> : null}
       <div className="form-row">

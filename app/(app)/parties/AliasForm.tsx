@@ -1,16 +1,17 @@
 'use client'
 
-import { useActionState, useEffect, useRef } from 'react'
+import { useForm } from '@/lib/use-form'
+import { useEffect, useRef } from 'react'
 import { addAlias, type FormState } from './actions'
 
 export function AliasForm({ partyId }: { partyId: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(addAlias, {})
+  const [state, onSubmit, pending] = useForm<FormState>(addAlias, {})
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (!state.error) form.current?.reset()
   }, [state])
   return (
-    <form ref={form} action={action} className="form" style={{ gap: 8 }}>
+    <form ref={form} onSubmit={onSubmit} className="form" style={{ gap: 8 }}>
       {state.error ? <div role="alert" className="message message-error">{state.error}</div> : null}
       <input type="hidden" name="party_id" value={partyId} />
       <div className="form-row">
