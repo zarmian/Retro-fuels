@@ -6,6 +6,9 @@ Facts below are from the handover (vendor pages checked 5 December 2026). Re-che
 
 ## What the free plan lacks
 
+- **Database limited to 500 MB**, after which it becomes read-only. A full import of about a million ledger rows
+  needs more than that while the rows sit in the import holding area, so the full import is done on Pro (agreed 8 December 2026).
+
 - **No automatic backups.** If data is lost, it cannot be restored.
 - **Pauses after a week with no activity.** The system stops answering until the project is restored in the Supabase dashboard.
 

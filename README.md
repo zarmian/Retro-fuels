@@ -48,6 +48,10 @@ examples. Build and start the app with the settings in `.local-stack/app.env`. S
 - `lib/reports.ts`: every report; the screen, the Excel export and the printed PDF share it.
 - `scripts/local-supabase/`: the private test copy of Supabase.
 - `docs/paid-features.md`: what to switch on when Supabase moves off the free plan.
+- `lib/import/`: the Excel importer (Settings, Import from Excel). The browser reads the .xlsx file itself
+  (`xlsx.ts`, without loading the whole file), classifies each row and recalculates every balance from what was typed
+  (`sheets.ts`, because Excel saved its totals as display text), then saves rows to a holding area in batches of 1,000
+  (`stage.ts`). Reading the same files again carries on where it stopped. Nothing reaches the books at this stage.
 
 ## Logins and roles
 
